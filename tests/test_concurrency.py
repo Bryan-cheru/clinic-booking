@@ -7,7 +7,7 @@ from time import sleep
 
 import pytest
 
-from app.services import booking
+from app.services import booking, frontdesk
 from tests.conftest import ADMIN, at
 
 PEOPLE = 8
@@ -41,18 +41,33 @@ def test_database_still_prevents_double_booking_if_the_checks_are_bypassed(book,
     assert {r.json()["code"] for r in results if r.status_code == 409} == {"slot_taken"}
 
 
-def test_one_patient_cannot_pass_the_limit_with_parallel_requests(book, monkeypatch):
-    book("09:00")
-    book("09:30")
+def test_one_patient_cannot_see_two_doctors_at_once(book, monkeypatch):
     commit = booking.commit
 
     def slow_commit(db):
-        sleep(0.2)  # hold the gap between counting and saving open
+        sleep(0.2)  # hold the gap between checking and saving open
         commit(db)
 
     monkeypatch.setattr(booking, "commit", slow_commit)
-    results = at_once([lambda: book("10:00", doctor_id=1), lambda: book("10:30", doctor_id=2)])
+    results = at_once([lambda d=d: book("10:00", doctor_id=d) for d in (1, 2)])
     assert statuses(results) == {201: 1, 409: 1}
+    assert {r.json()["code"] for r in results if r.status_code == 409} == {"patient_busy"}
+
+
+def test_two_missed_appointments_marked_at_once_are_both_counted(client, book, clock, monkeypatch):
+    commit = frontdesk.commit
+
+    def slow_commit(db):
+        sleep(0.2)  # hold the gap between reading and saving the count open
+        commit(db)
+
+    monkeypatch.setattr(frontdesk, "commit", slow_commit)
+    ids = [book(t).json()["id"] for t in ("08:00", "08:30")]
+    book("11:00")
+    clock.set("09:00")
+    at_once([lambda i=i: client.patch(f"/admin/appointments/{i}/missed", headers=ADMIN) for i in ids])
+    day = client.get("/admin/appointments", params={"date": "2027-01-11"}, headers=ADMIN).json()
+    assert [a["missed_before"] for a in day] == [2]
 
 
 @pytest.mark.parametrize("action", ["book", "reschedule"])

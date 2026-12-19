@@ -1,4 +1,5 @@
 import os
+import uuid
 
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "postgresql://localhost/clinic_test")
 os.environ["ADMIN_KEY"] = "test-key"
@@ -16,7 +17,9 @@ from app.config import settings  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.deps import get_now  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import Base, Doctor, WorkingHours  # noqa: E402
+from app.models import Base, Doctor, PatientSession, WorkingHours  # noqa: E402
+from app.schemas import normalise_phone  # noqa: E402
+from app.services.login import digest  # noqa: E402
 
 ADMIN = {"X-Admin-Key": "test-key"}
 MONDAY = "2027-01-11"
@@ -71,9 +74,19 @@ def client(clock):
     app.dependency_overrides.clear()
 
 
+def verified(phone: str) -> dict[str, str]:
+    """Headers for a patient who has typed the code sent to this phone."""
+    token = uuid.uuid4().hex
+    with SessionLocal() as db:
+        expires_at = datetime.fromisoformat(at("23:59", "2027-01-31"))
+        db.add(PatientSession(token_hash=digest(token), phone=normalise_phone(phone), expires_at=expires_at))
+        db.commit()
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.fixture
 def book(client):
-    def _book(clock="10:00", doctor_id=1, phone="0712345678", name="Jane Wambui", day=MONDAY):
+    def _book(clock="10:00", doctor_id=1, phone="0712345678", name="Jane Wambui", day=MONDAY, headers=None):
         return client.post(
             "/appointments",
             json={
@@ -82,6 +95,7 @@ def book(client):
                 "patient_name": name,
                 "patient_phone": phone,
             },
+            headers=verified(phone) if headers is None else headers,
         )
 
     return _book
@@ -96,4 +110,4 @@ def free(client):
     return _free
 
 
-__all__ = ["ADMIN", "MONDAY", "at", "settings"]
+__all__ = ["ADMIN", "MONDAY", "at", "settings", "verified"]

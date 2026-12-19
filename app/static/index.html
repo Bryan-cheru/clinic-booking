@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book an appointment</title>
+<style>
+  :root { color-scheme:light dark; --ink:#17323a; --muted:#55696f; --line:#cfdadd; --bg:#f4f8f8; --card:#fff; --main:#0b6b6b; --on:#fff; --bad:#a3261c; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#e6f0f1; --muted:#a3b6bb; --line:#34484e; --bg:#0f1c20; --card:#182a2f; --main:#5cc7c1; --on:#0b2224; --bad:#ff9d92; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 system-ui,sans-serif; }
+  main { max-width:44rem; margin:0 auto; padding:2rem 1rem 4rem; }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 .25rem; } h2 { font-size:1.15rem; margin:0 0 .75rem; }
+  p { margin:.25rem 0; } .muted { color:var(--muted); }
+  section, form { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1.25rem; margin-top:1.25rem; }
+  label { display:block; font-weight:600; } .row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  input, select { width:100%; margin-top:.25rem; padding:.65rem; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; }
+  button { font:inherit; font-weight:600; padding:.6rem 1rem; border-radius:6px; border:1px solid var(--main); background:transparent; color:var(--main); cursor:pointer; }
+  button.main, button[aria-pressed=true] { background:var(--main); color:var(--on); }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:3px solid var(--main); outline-offset:2px; }
+  #slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr)); gap:.5rem; margin-top:1rem; }
+  #message { min-height:1.5em; margin-top:1rem; font-weight:600; } #message.bad { color:var(--bad); }
+  li { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:.75rem 0; border-top:1px solid var(--line); }
+  ul { list-style:none; margin:0; padding:0; } a { color:var(--main); } [hidden] { display:none !important; }
+  @media (max-width:32rem) { .row { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Book an appointment</h1>
+  <p class="muted">Demo clinic. Please use a made-up name and number.</p>
+
+  <form id="form">
+    <h2 id="step">Choose a time</h2>
+    <div class="row">
+      <label>Doctor <select id="doctor"></select></label>
+      <label>Day <input id="day" type="date" required></label>
+    </div>
+    <div id="slots" role="group" aria-label="Free times"></div>
+    <p id="empty" class="muted" hidden>No free times on this day. Try another day or doctor.</p>
+    <div id="who" class="row" style="margin-top:1rem">
+      <label>Name <input id="name" autocomplete="name" minlength="2" maxlength="120" required></label>
+      <label>Phone <input id="phone" type="tel" autocomplete="tel" placeholder="0712345678" required></label>
+    </div>
+    <label id="codeRow" style="margin-top:1rem" hidden>Code sent to your phone
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required disabled></label>
+    <p style="margin-top:1rem; display:flex; flex-wrap:wrap; gap:.5rem">
+      <button class="main" id="submit" disabled>Book</button>
+      <button type="button" id="resend" hidden>Send a new code</button>
+      <button type="button" id="keep" hidden>Keep the current time</button>
+    </p>
+    <div id="message" role="status"></div>
+  </form>
+
+  <section id="mine" hidden>
+    <h2>Booked on this device</h2>
+    <ul id="list"></ul>
+  </section>
+  <p class="muted" style="margin-top:1.25rem"><a href="/docs">API documentation</a></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let chosen = null, moving = null, request = 0, session = null;
+const load = () => { try { return JSON.parse(localStorage.bookings || "[]"); } catch { return []; } };
+const save = list => { try { localStorage.bookings = JSON.stringify(list); } catch {} };
+let mine = load();
+
+async function api(path, method = "GET", body, token) {
+  const headers = { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) };
+  const options = { method, headers, body: body && JSON.stringify(body) };
+  let response, data;
+  try { response = await fetch(path, options); data = await response.json(); }
+  catch { throw new Error("The clinic could not be reached. Please try again."); }
+  if (!response.ok) {
+    // "patient_phone: phone must be..." names an API field, which means nothing to a patient.
+    const text = (data.message || "Something went wrong.").replace(/^\w+: /, "");
+    throw Object.assign(new Error(text[0].toUpperCase() + text.slice(1)), { code: data.code });
+  }
+  return data;
+}
+const say = (text, bad) => { $("message").textContent = text; $("message").className = bad ? "bad" : ""; };
+const time = iso => iso.slice(11, 16);  // the API answers in clinic time
+const dayName = iso => new Date(iso.slice(0, 10) + "T12:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const plus = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+const button = (text, onclick) => Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick });
+
+async function showSlots() {
+  const current = ++request;
+  chosen = null; $("submit").disabled = true;
+  if (!$("day").value) return;
+  try {
+    const { slots } = await api(`/doctors/${$("doctor").value}/availability?date=${$("day").value}`);
+    if (current !== request) return;  // a newer choice was made meanwhile
+    $("empty").hidden = slots.length > 0;
+    $("slots").replaceChildren(...slots.map(slot => {
+      const b = button(time(slot.starts_at), () => {
+        chosen = slot.starts_at; $("submit").disabled = false;
+        for (const other of $("slots").children) other.setAttribute("aria-pressed", other === b);
+      });
+      b.setAttribute("aria-pressed", "false");
+      return b;
+    }));
+  } catch (error) { say(error.message, true); }
+}
+
+function askForCode(show) {
+  $("codeRow").hidden = $("resend").hidden = !show; $("code").disabled = !show; $("code").value = "";
+  $("submit").textContent = show ? "Confirm and book" : "Book";
+}
+async function sendCode() {
+  const { demo_code } = await api("/login/code", "POST", { phone: $("phone").value });
+  askForCode(true); $("code").focus();
+  say(demo_code ? `This demo sends no SMS. Your code is ${demo_code}.` : "We have sent a code to your phone.");
+}
+/** True once the phone number is verified. The first press of Book sends the code, the second checks it. */
+async function phoneVerified() {
+  const phone = $("phone").value;
+  if (session?.typed === phone) return true;
+  if ($("codeRow").hidden) { await sendCode(); return false; }
+  session = { ...await api("/login/verify", "POST", { phone, code: $("code").value }), typed: phone };
+  askForCode(false);
+  return true;
+}
+function showMine() {
+  $("mine").hidden = !mine.length;
+  $("list").replaceChildren(...mine.map(a => {
+    const li = document.createElement("li"), text = document.createElement("span"), actions = document.createElement("span");
+    text.textContent = `${dayName(a.starts_at)}, ${time(a.starts_at)} with ${a.doctor_name}`;
+    actions.append(button("Move", () => startMove(a)), " ", button("Cancel", () => cancel(a)));
+    li.append(text, actions);
+    return li;
+  }));
+}
+function startMove(a) {
+  askForCode(false); moving = a; $("step").textContent = `Choose a new time with ${a.doctor_name}`;
+  $("doctor").value = a.doctor_id; $("doctor").disabled = true;
+  $("who").hidden = true; $("name").disabled = $("phone").disabled = true;
+  $("submit").textContent = "Move"; $("keep").hidden = false; say("");
+  showSlots(); $("step").scrollIntoView({ block: "center" });
+}
+function endMove() {
+  moving = null; $("step").textContent = "Choose a time"; $("doctor").disabled = false;
+  $("who").hidden = false; $("name").disabled = $("phone").disabled = false;
+  $("submit").textContent = "Book"; $("keep").hidden = true;
+}
+async function cancel(a) {
+  try {
+    const result = await api(`/appointments/${a.id}/cancel`, "PATCH", { reason: "Cancelled by the patient on the booking page" });
+    if (result.cancel_requested) {
+      say("It is less than 3 hours away, so the clinic has to approve this. Until then you are still booked.");
+      return;
+    }
+    mine = mine.filter(b => b.id !== a.id); save(mine); showMine();
+    if (moving?.id === a.id) endMove();
+    say(`Cancelled: ${dayName(a.starts_at)}, ${time(a.starts_at)}.`); showSlots();
+  } catch (error) {
+    if (error.code === "already_cancelled") { mine = mine.filter(b => b.id !== a.id); save(mine); showMine(); }
+    say(error.message, true);
+  }
+}
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  if (!chosen) return;
+  $("submit").disabled = true;
+  try {
+    const wasMoving = moving;
+    if (!wasMoving && !await phoneVerified()) { $("submit").disabled = false; return; }
+    const a = wasMoving
+      ? await api(`/appointments/${wasMoving.id}/reschedule`, "PATCH", { starts_at: chosen })
+      : await api("/appointments", "POST", { doctor_id: +$("doctor").value, starts_at: chosen, patient_name: $("name").value, patient_phone: $("phone").value }, session.token);
+    mine = [...mine.filter(b => b.id !== a.id), { id: a.id, doctor_id: a.doctor_id, doctor_name: a.doctor_name, starts_at: a.starts_at }]
+      .sort((x, y) => x.starts_at.localeCompare(y.starts_at));
+    save(mine); showMine(); if (wasMoving) endMove();
+    say(`${wasMoving ? "Moved to" : "Booked:"} ${dayName(a.starts_at)}, ${time(a.starts_at)} with ${a.doctor_name}.`);
+    showSlots();
+  } catch (error) {
+    if (error.code === "verify_phone") { session = null; error.message = "Your phone check has expired. Press Book to get a new code."; }
+    say(error.message, true);
+    if (error.code === "slot_taken") showSlots(); else $("submit").disabled = false;
+  }
+};
+$("phone").oninput = () => { if (!$("codeRow").hidden) { askForCode(false); say(""); } };
+$("resend").onclick = () => sendCode().catch(error => say(error.message, true));
+$("keep").onclick = () => { endMove(); say(""); showSlots(); };
+$("doctor").onchange = $("day").onchange = () => { say(""); showSlots(); };
+
+(async () => {
+  try {
+    const doctors = await api("/doctors");
+    $("doctor").append(...doctors.map(d => new Option(`${d.name}, ${d.specialty}`, d.id)));
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+    $("day").min = today; $("day").value = today;
+    mine = mine.filter(a => Date.parse(a.starts_at) > Date.now()); showMine();
+    for (let i = 0; i < 8; i++) {  // start on the first day with a free time
+      $("day").value = plus(today, i); await showSlots();
+      if ($("slots").children.length) break;
+    }
+  } catch (error) { say(error.message, true); }
+})();
+</script>
+</body>
+</html>

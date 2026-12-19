@@ -20,6 +20,32 @@ def test_changing_hours_keeps_bookings_and_flags_those_outside(client, book, fre
     assert flagged() == []
 
 
+def test_patients_confirm_changes_or_get_called(client, book):
+    confirms, silent, untouched = (book(t).json()["id"] for t in ("10:30", "11:00", "10:00"))
+    client.put("/admin/doctors/1/working-hours", json=MORNINGS, headers=ADMIN)
+
+    def notices():
+        found = client.get("/admin/appointments/notices", headers=ADMIN).json()
+        assert {a["patient_phone"] for a in found} == {"+254712345678"}  # the supervisor has to call it
+        return [(a["id"], a["notice"]) for a in found]
+
+    def act(method_url):
+        return client.patch(method_url, headers=ADMIN)
+
+    assert notices() == [(confirms, "to_send"), (silent, "to_send")]
+    for appointment_id in (confirms, silent):
+        assert act(f"/admin/appointments/{appointment_id}/notice-sent").json()["notice"] == "sent"
+    assert error(act(f"/admin/appointments/{silent}/notice-sent")) == (409, "no_notice")
+    assert client.patch(f"/appointments/{confirms}/confirm-notice").json()["notice"] == "confirmed"
+    assert notices() == [(silent, "sent")]  # the one to call
+    assert error(client.patch(f"/appointments/{untouched}/confirm-notice")) == (409, "no_notice")
+
+    # Moving it is another change, so the patient has to be told again.
+    move = {"starts_at": at("10:30"), "doctor_id": 2}
+    client.patch(f"/appointments/{confirms}/reschedule", json=move, headers=ADMIN)
+    assert (confirms, "to_send") in notices()
+
+
 def test_bad_hours_change_nothing(client, free):
     url = "/admin/doctors/1/working-hours"
     before = free()
@@ -31,7 +57,66 @@ def test_bad_hours_change_nothing(client, free):
     assert free() == before
 
 
+def test_day_list_shows_every_doctor_in_time_order_without_cancelled(client, book):
+    book("14:00", phone="0712000001")
+    book("10:00", phone="0712000002", doctor_id=2)
+    book("10:00", phone="0712000003", day="2027-01-12")
+    gone = book("11:00", phone="0712000004").json()["id"]
+    client.patch(f"/appointments/{gone}/cancel", json={"reason": "Travelling"})
+    day = client.get("/admin/appointments", params={"date": "2027-01-11"}, headers=ADMIN).json()
+    assert [(a["starts_at"], a["doctor_id"]) for a in day] == [(at("10:00"), 2), (at("14:00"), 1)]
+
+
+def miss(client, appointment_id):
+    return client.patch(f"/admin/appointments/{appointment_id}/missed", headers=ADMIN)
+
+
+def test_three_missed_appointments_need_a_talk_with_the_clinic(client, book, clock):
+    booked = [book(t).json() for t in ("08:00", "08:30", "09:00")]
+    clock.set("09:00")
+    assert [miss(client, a["id"]).json()["status"] for a in booked[:2]] == ["missed", "missed"]
+    last = book("11:00").json()  # two missed: flagged for the clinic, but still allowed
+    day = client.get("/admin/appointments", params={"date": "2027-01-11"}, headers=ADMIN).json()
+    assert [(a["id"], a["missed_before"]) for a in day] == [(booked[2]["id"], 2), (last["id"], 2)]
+
+    assert miss(client, booked[2]["id"]).status_code == 200
+    assert error(book("12:00")) == (409, "confirm_with_clinic")
+    assert book("12:00", phone="0722000000").status_code == 201
+    assert book("15:00", headers=ADMIN).status_code == 201  # the clinic itself can still book for them
+    url = f"/admin/patients/{last['patient_id']}/allow-booking"
+    assert client.post(url, headers=ADMIN).status_code == 204
+    assert book("12:30").status_code == 201
+
+
+def test_only_a_started_booking_can_be_marked_missed_and_only_once(client, book, clock):
+    appointment_id = book("10:00").json()["id"]
+    assert error(miss(client, appointment_id)) == (409, "not_started")
+    clock.set("10:20")
+    assert error(client.patch(f"/admin/appointments/{appointment_id}/missed")) == (401, "admin_key_required")
+    assert miss(client, appointment_id).status_code == 200
+    assert error(miss(client, appointment_id)) == (409, "not_booked")
+    url = f"/appointments/{appointment_id}"
+    assert error(client.patch(f"{url}/cancel", json={"reason": "Too late"}, headers=ADMIN)) == (
+        409,
+        "already_missed",
+    )
+    move = client.patch(f"{url}/reschedule", json={"starts_at": at("15:00")}, headers=ADMIN)
+    assert error(move) == (409, "already_missed")
+    missing = "00000000-0000-0000-0000-000000000000"
+    assert error(miss(client, missing)) == (404, "appointment_not_found")
+    assert error(client.post(f"/admin/patients/{missing}/allow-booking", headers=ADMIN)) == (
+        404,
+        "patient_not_found",
+    )
+
+
+def test_booking_page_is_served(client):
+    response = client.get("/")
+    assert response.status_code == 200 and "Book an appointment" in response.text
+
+
 def test_clinic_endpoints_need_the_key(client):
+    assert error(client.get("/admin/appointments?date=2027-01-11")) == (401, "admin_key_required")
     assert error(client.get("/admin/appointments/needs-review")) == (401, "admin_key_required")
     assert error(client.put("/admin/doctors/1/working-hours", json=[])) == (401, "admin_key_required")
 
@@ -58,10 +143,12 @@ def test_patient_sees_own_upcoming_appointments_in_order(client, book, clock):
 
 
 def test_login_code_works_once_and_expires(client, book, clock):
-    book()
     phone = {"phone": "0712345678"}
     code = client.post("/login/code", json=phone).json()["demo_code"]
-    assert client.post("/login/verify", json=phone | {"code": code}).status_code == 200
+    session = client.post("/login/verify", json=phone | {"code": code}).json()
+    assert (session["phone"], session["patient_id"]) == ("+254712345678", None)
+    booked = book(headers={"Authorization": f"Bearer {session['token']}"})
+    assert booked.status_code == 201
     assert error(client.post("/login/verify", json=phone | {"code": code})) == (401, "wrong_code")
     code = client.post("/login/code", json=phone).json()["demo_code"]
     clock.set("07:06")

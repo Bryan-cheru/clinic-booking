@@ -6,6 +6,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 BOOKED = "booked"
 CANCELLED = "cancelled"
+MISSED = "missed"
+
+# The patient has to be told about a change the clinic made.
+TO_SEND = "to_send"
+SENT = "sent"
+CONFIRMED = "confirmed"
 
 
 class Base(DeclarativeBase):
@@ -46,7 +52,8 @@ class Patient(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str] = mapped_column(String(16), unique=True)
-    phone_verified_at: Mapped[datetime | None]
+    # Since the clinic last cleared it.
+    missed_count: Mapped[int] = mapped_column(default=0, server_default=text("0"))
 
 
 class Appointment(Base):
@@ -68,7 +75,8 @@ class Appointment(Base):
             postgresql_where=text("status = 'booked'"),
         ),
         Index("ix_needs_review", "starts_at", postgresql_where=text("needs_review")),
-        CheckConstraint("status in ('booked', 'cancelled')", name="ck_appointment_status"),
+        CheckConstraint("status in ('booked', 'cancelled', 'missed')", name="ck_appointment_status"),
+        CheckConstraint("notice in ('to_send', 'sent', 'confirmed')", name="ck_appointment_notice"),
         CheckConstraint(
             "(status = 'cancelled') = (cancel_reason is not null and cancelled_at is not null"
             " and cancelled_by is not null)",
@@ -83,12 +91,16 @@ class Appointment(Base):
     starts_at: Mapped[datetime]
     status: Mapped[str] = mapped_column(String(10), default=BOOKED)
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    # Set while a late cancellation waits for a supervisor. The slot stays taken.
+    cancel_requested_at: Mapped[datetime | None]
     cancelled_at: Mapped[datetime | None]
     cancelled_by: Mapped[str | None] = mapped_column(String(10))
+    notice: Mapped[str | None] = mapped_column(String(10))
     needs_review: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     doctor: Mapped[Doctor] = relationship(lazy="joined", innerjoin=True)
+    patient: Mapped[Patient] = relationship()
 
 
 class LoginCode(Base):
@@ -107,5 +119,5 @@ class PatientSession(Base):
     __tablename__ = "patient_sessions"
 
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-    patient_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("patients.id"))
+    phone: Mapped[str] = mapped_column(String(16))
     expires_at: Mapped[datetime]

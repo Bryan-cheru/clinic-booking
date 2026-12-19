@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import SLOT_MINUTES, settings
 from app.errors import Invalid, NotFound
-from app.models import BOOKED, Appointment, Doctor, WorkingHours
+from app.models import BOOKED, TO_SEND, Appointment, Doctor, WorkingHours
 
 log = logging.getLogger("clinic")
 SLOT = timedelta(minutes=SLOT_MINUTES)
@@ -103,9 +103,10 @@ def replace_hours(
     ).all()
     for appointment in upcoming:
         local = appointment.starts_at.astimezone(settings.tz)
-        appointment.needs_review = not any(
-            d == local.weekday() and s <= local.time() < e for d, s, e in hours
-        )
+        outside = not any(d == local.weekday() and s <= local.time() < e for d, s, e in hours)
+        if outside != appointment.needs_review:
+            appointment.needs_review = outside
+            appointment.notice = TO_SEND
     db.commit()
     affected = [a for a in upcoming if a.needs_review]
     if affected:

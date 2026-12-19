@@ -11,9 +11,10 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://localhost/clinic_dev"
     timezone: str = "Africa/Nairobi"
-    max_upcoming_per_patient: int = 3
-    cancel_cutoff_minutes: int = 120
+    cancel_cutoff_minutes: int = 180
     min_notice_minutes: int = 60
+    # After this many missed appointments, a patient must talk to the clinic before booking again.
+    missed_limit: int = 3
     # Admin endpoints refuse every request until a key is set.
     admin_key: str = ""
     # Returns login codes in the API response, as no SMS provider is connected. Never use with real patients.
