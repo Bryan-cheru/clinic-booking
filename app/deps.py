@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import get_db
 from app.errors import Unauthorized
-from app.services.login import patient_for_token
+from app.models import Patient
+from app.services.login import phone_for_token
 
 admin_header = APIKeyHeader(name="X-Admin-Key", auto_error=False, description="Clinic staff")
 bearer = HTTPBearer(auto_error=False, description="Patient token from /login/verify")
@@ -41,14 +42,18 @@ def require_clinic(by_clinic: ByClinic) -> None:
         raise Unauthorized("admin_key_required", "Send the clinic's key in the X-Admin-Key header.")
 
 
-def require_patient(
-    patient_id: uuid.UUID,
-    db: Db,
-    now: Now,
-    by_clinic: ByClinic,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> uuid.UUID:
-    if by_clinic or (credentials and patient_for_token(db, credentials.credentials, now) == patient_id):
+def verified_phone(
+    db: Db, now: Now, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+) -> str | None:
+    return phone_for_token(db, credentials.credentials, now) if credentials else None
+
+
+VerifiedPhone = Annotated[str | None, Depends(verified_phone)]
+
+
+def require_patient(patient_id: uuid.UUID, db: Db, by_clinic: ByClinic, phone: VerifiedPhone) -> uuid.UUID:
+    patient = db.get(Patient, patient_id)
+    if by_clinic or (phone and patient and patient.phone == phone):
         return patient_id
     raise Unauthorized(
         "login_required", "Log in with a code from POST /login/code to see this patient's appointments."

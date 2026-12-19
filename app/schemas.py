@@ -6,7 +6,7 @@ from typing import Annotated
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.config import SLOT_MINUTES, settings
-from app.models import Appointment
+from app.models import BOOKED, Appointment
 
 
 def normalise_phone(value: str) -> str:
@@ -47,6 +47,10 @@ class CancelIn(Body):
 class RescheduleIn(Body):
     starts_at: StartsAt
     doctor_id: int | None = Field(None, ge=1, le=2**31 - 1, description="Clinic only: move to another doctor")
+
+
+class CancelDecisionIn(Body):
+    approve: bool
 
 
 class HoursIn(Body):
@@ -93,7 +97,9 @@ class AppointmentOut(BaseModel):
     ends_at: datetime
     status: str
     cancel_reason: str | None
+    cancel_requested: bool
     needs_review: bool
+    notice: str | None
 
     @classmethod
     def of(cls, a: Appointment) -> "AppointmentOut":
@@ -108,7 +114,24 @@ class AppointmentOut(BaseModel):
             ends_at=starts_at + timedelta(minutes=SLOT_MINUTES),
             status=a.status,
             cancel_reason=a.cancel_reason,
+            cancel_requested=a.status == BOOKED and a.cancel_requested_at is not None,
             needs_review=a.needs_review,
+            notice=a.notice,
+        )
+
+
+class FrontDeskOut(AppointmentOut):
+    """What a supervisor needs to call the patient."""
+
+    patient_phone: str
+    missed_before: int
+
+    @classmethod
+    def of(cls, a: Appointment) -> "FrontDeskOut":
+        return cls(
+            **AppointmentOut.of(a).model_dump(),
+            patient_phone=a.patient.phone,
+            missed_before=a.patient.missed_count,
         )
 
 
@@ -124,7 +147,8 @@ class CodeRequestOut(BaseModel):
 
 class SessionOut(BaseModel):
     token: str
-    patient_id: uuid.UUID
+    phone: str
+    patient_id: uuid.UUID | None
     expires_at: datetime
 
 

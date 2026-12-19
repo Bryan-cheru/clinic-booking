@@ -1,6 +1,6 @@
 import pytest
 
-from tests.conftest import ADMIN, at
+from tests.conftest import ADMIN, at, verified
 
 
 def error(response):
@@ -61,7 +61,8 @@ def test_one_hour_notice_is_exact(book, clock):
 def test_same_moment_in_another_offset_is_the_same_slot(client, book):
     assert book("10:00").status_code == 201
     body = {"doctor_id": 1, "patient_name": "Ali Noor", "patient_phone": "0722000000"}
-    utc = client.post("/appointments", json=body | {"starts_at": "2027-01-11T07:00:00Z"})
+    headers = verified("0722000000")
+    utc = client.post("/appointments", json=body | {"starts_at": "2027-01-11T07:00:00Z"}, headers=headers)
     assert error(utc) == (409, "slot_taken")
     assert error(client.post("/appointments", json=body | {"starts_at": "2027-01-11T11:00:00"})) == (
         422,
@@ -80,22 +81,6 @@ def test_bad_input_gets_a_clear_message_without_repeating_it(client):
 
 def test_unknown_doctor(book):
     assert error(book(doctor_id=99)) == (404, "doctor_not_found")
-
-
-def test_patient_cannot_be_in_two_places_or_hold_more_than_three(book):
-    assert book("10:00", doctor_id=1).status_code == 201
-    assert error(book("10:00", doctor_id=2, phone="+254 712 345 678")) == (409, "patient_busy")
-    assert book("10:30", doctor_id=2).status_code == 201
-    assert book("11:00").status_code == 201
-    assert error(book("11:30")) == (409, "too_many_bookings")
-
-
-def test_past_and_cancelled_appointments_do_not_count_towards_the_limit(client, book, clock):
-    ids = [book(t).json()["id"] for t in ("08:00", "10:30", "11:00")]
-    client.patch(f"/appointments/{ids[2]}/cancel", json={"reason": "Feeling better"})
-    assert book("11:30").status_code == 201
-    clock.set("08:10")
-    assert book("12:00").status_code == 201
 
 
 def test_cancel_frees_the_slot_and_cannot_be_repeated(client, book, free):
@@ -122,19 +107,6 @@ def test_cancel_needs_a_reason_and_a_real_appointment(client, book):
         404,
         "appointment_not_found",
     )
-
-
-def test_two_hour_cutoff_applies_to_patients_but_not_the_clinic(client, book, clock):
-    first, second = book("10:00").json()["id"], book("11:00").json()["id"]
-    clock.set("08:00")  # exactly two hours before the first
-    assert client.patch(f"/appointments/{first}/cancel", json={"reason": "Travelling"}).status_code == 200
-    clock.set("09:01")
-    url = f"/appointments/{second}"
-    assert error(client.patch(f"{url}/cancel", json={"reason": "Travelling"})) == (409, "past_cutoff")
-    assert error(client.patch(f"{url}/reschedule", json={"starts_at": at("15:00")})) == (409, "past_cutoff")
-    wrong = client.patch(f"{url}/cancel", json={"reason": "Travelling"}, headers={"X-Admin-Key": "guess"})
-    assert error(wrong) == (401, "wrong_admin_key")
-    assert client.patch(f"{url}/cancel", json={"reason": "Doctor ill"}, headers=ADMIN).status_code == 200
 
 
 def test_reschedule_swaps_the_slots(client, book, free):
@@ -178,3 +150,72 @@ def test_only_the_clinic_can_change_the_doctor(client, book, free):
     response = client.patch(url, json=move, headers=ADMIN)
     assert (response.json()["doctor_id"], response.json()["doctor_name"]) == (2, "Dr. Two")
     assert "10:00" in free(1) and "10:00" not in free(2)
+
+
+def test_bookings_have_no_limit_but_must_not_overlap(book):
+    for clock_time in ("08:00", "08:30", "09:00", "09:30", "10:00", "10:30"):
+        assert book(clock_time).status_code == 201
+    assert error(book("10:00", doctor_id=2, phone="+254 712 345 678")) == (409, "patient_busy")
+
+
+def test_booking_needs_a_verified_phone(client, book, free):
+    assert error(book(headers={})) == (401, "verify_phone")
+    assert error(book(headers=verified("0722000000"))) == (401, "verify_phone")  # someone else's number
+    assert error(book(headers={"Authorization": "Bearer made-up"})) == (401, "verify_phone")
+    assert "10:00" in free()  # a number nobody can verify never holds a slot
+    assert book(headers=ADMIN).status_code == 201  # the clinic books for a caller
+
+
+def test_patients_cancel_freely_until_three_hours_before(client, book, clock, free):
+    url = f"/appointments/{book('11:00').json()['id']}/cancel"
+    clock.set("08:00")
+    response = client.patch(url, json={"reason": "Travelling"})
+    assert (response.status_code, response.json()["status"]) == (200, "cancelled")
+    assert response.json()["notice"] is None
+    assert "11:00" in free()
+
+
+@pytest.mark.parametrize("approve", [True, False])
+def test_late_cancellation_is_on_hold_until_a_supervisor_decides(client, book, clock, free, approve):
+    url = f"/appointments/{book('11:00').json()['id']}"
+    clock.set("08:01")
+    held = client.patch(f"{url}/cancel", json={"reason": "Travelling"})
+    assert held.status_code == 202
+    assert (held.json()["status"], held.json()["cancel_requested"]) == ("booked", True)
+    assert "11:00" not in free()
+    assert error(client.patch(f"{url}/cancel", json={"reason": "Again"})) == (409, "already_requested")
+
+    def waiting():
+        return len(client.get("/admin/appointments/cancel-requests", headers=ADMIN).json())
+
+    decide = f"/admin{url}/cancel-request"
+    assert waiting() == 1
+    assert error(client.patch(decide, json={"approve": approve})) == (401, "admin_key_required")
+    decided = client.patch(decide, json={"approve": approve}, headers=ADMIN).json()
+    assert decided["status"] == ("cancelled" if approve else "booked")
+    assert decided["cancel_reason"] == ("Travelling" if approve else None)
+    assert (decided["cancel_requested"], decided["notice"]) == (False, "to_send")
+    assert ("11:00" in free()) is approve and waiting() == 0
+    again = client.patch(decide, json={"approve": approve}, headers=ADMIN)
+    assert error(again) == (409, "already_cancelled" if approve else "no_request")
+
+
+def test_late_changes_are_for_the_clinic(client, book, clock):
+    url = f"/appointments/{book('11:00').json()['id']}"
+    clock.set("08:01")
+    move = {"starts_at": at("15:00")}
+    assert error(client.patch(f"{url}/reschedule", json=move)) == (409, "past_cutoff")
+    wrong = client.patch(f"{url}/reschedule", json=move, headers={"X-Admin-Key": "guess"})
+    assert error(wrong) == (401, "wrong_admin_key")
+    client.patch(f"{url}/cancel", json={"reason": "Travelling"})
+    moved = client.patch(f"{url}/reschedule", json=move, headers=ADMIN).json()
+    assert (moved["cancel_requested"], moved["cancel_reason"]) == (False, None)  # moving settles the request
+    clock.set("15:05")
+    assert error(client.patch(f"{url}/cancel", json={"reason": "Forgot"})) == (409, "already_started")
+    assert client.patch(f"{url}/cancel", json={"reason": "Doctor ill"}, headers=ADMIN).status_code == 200
+
+
+def test_patient_is_told_when_the_clinic_cancels(client, book):
+    url = f"/appointments/{book().json()['id']}/cancel"
+    cancelled = client.patch(url, json={"reason": "Doctor ill"}, headers=ADMIN).json()
+    assert (cancelled["status"], cancelled["notice"]) == ("cancelled", "to_send")

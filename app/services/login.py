@@ -1,9 +1,8 @@
-"""One-time codes. A patient proves they own a phone number before seeing its appointments."""
+"""One-time codes. A patient proves they own a phone number before using it to book."""
 
 import hashlib
 import hmac
 import secrets
-import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
@@ -11,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.errors import TooMany, Unauthorized, Unavailable
-from app.models import LoginCode, Patient, PatientSession
+from app.models import LoginCode, PatientSession
 
 CODE_LIFETIME = timedelta(minutes=5)
 SESSION_LIFETIME = timedelta(hours=1)
@@ -55,22 +54,18 @@ def verify_code(db: Session, phone: str, code: str, now: datetime) -> tuple[str,
     ):
         raise wrong
     login.attempts += 1
-    patient = db.scalar(select(Patient).where(Patient.phone == phone))
-    if not hmac.compare_digest(login.code_hash, digest(code)) or patient is None:
+    if not hmac.compare_digest(login.code_hash, digest(code)):
         db.commit()
         raise wrong
 
     login.used_at = now
-    patient.phone_verified_at = patient.phone_verified_at or now
     token = secrets.token_urlsafe(32)
-    session = PatientSession(
-        token_hash=digest(token), patient_id=patient.id, expires_at=now + SESSION_LIFETIME
-    )
+    session = PatientSession(token_hash=digest(token), phone=phone, expires_at=now + SESSION_LIFETIME)
     db.add(session)
     db.commit()
     return token, session
 
 
-def patient_for_token(db: Session, token: str, now: datetime) -> uuid.UUID | None:
+def phone_for_token(db: Session, token: str, now: datetime) -> str | None:
     session = db.get(PatientSession, digest(token))
-    return session.patient_id if session and session.expires_at > now else None
+    return session.phone if session and session.expires_at > now else None

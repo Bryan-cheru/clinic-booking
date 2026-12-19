@@ -1,6 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import text
 
 from app.deps import Db
@@ -33,8 +35,10 @@ def invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
 
 
 @app.get("/", include_in_schema=False)
-def home() -> RedirectResponse:
-    return RedirectResponse("/docs")
+def booking_page() -> FileResponse:
+    # Browsers must check for a new version, or patients could see an old page after a deploy.
+    page = Path(__file__).parent / "static" / "index.html"
+    return FileResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health", include_in_schema=False)
