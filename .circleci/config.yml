@@ -38,9 +38,24 @@ jobs:
       - checkout
       - run:
           name: Deploy to Railway
-          # RAILWAY_TOKEN is set in the CircleCI project settings. With CI set, the command would stop
-          # after the build. Without it, this step fails if the new version does not start.
-          command: env -u CI npx --yes @railway/cli@5.91.2 up --service clinic-booking
+          # RAILWAY_TOKEN is set in the CircleCI project settings. `up --ci` uploads, streams the build
+          # and exits when the build ends. The loop then waits for Railway's health check on /health:
+          # the step fails if the new version does not start.
+          command: |
+            railway() { npx --yes @railway/cli@5.91.2 "$@"; }
+            railway up --service clinic-booking --ci
+            for i in $(seq 1 30); do
+              status=$(railway deployment list --service clinic-booking --limit 1 --json |
+                node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d)[0].status))')
+              echo "Deployment status: $status"
+              case "$status" in
+                SUCCESS) exit 0 ;;
+                FAILED|CRASHED|REMOVED|SKIPPED) exit 1 ;;
+              esac
+              sleep 10
+            done
+            echo "Deployment did not finish within 5 minutes"
+            exit 1
 
 workflows:
   test-and-deploy:
