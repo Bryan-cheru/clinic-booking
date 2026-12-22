@@ -2,7 +2,7 @@
 
 Patients see which 30-minute slots a doctor has free, book one, move it or cancel it. Built with FastAPI and PostgreSQL.
 
-**Status:** the API, the booking page and the pipeline are in place. The live deployment described in section 3 is being added next.
+**Live:** [booking page](https://clinic-booking-production-2c87ab21.up.railway.app) · [API docs](https://clinic-booking-production-2c87ab21.up.railway.app/docs) · [health](https://clinic-booking-production-2c87ab21.up.railway.app/health). Demo mode is on, so the login code comes back in the response: use made-up patients only.
 
 [Design](#1-system-design) · [API](#2-api) · [Deployment](#3-deployment-and-cicd) · [Go-live plan](docs/GO_LIVE.md) · [AI reflection](AI_REFLECTION.md)
 
@@ -93,6 +93,7 @@ A small booking page is at `/`, and interactive API docs are at `/docs`.
 To book, verify the phone number first. In demo mode the first response includes the code.
 
 ```sh
+URL=https://clinic-booking-production-2c87ab21.up.railway.app
 curl -X POST "$URL/login/code" -H "Content-Type: application/json" -d '{"phone": "0712345678"}'
 curl -X POST "$URL/login/verify" -H "Content-Type: application/json" -d '{"phone": "0712345678", "code": "123456"}'
 
