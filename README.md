@@ -156,6 +156,6 @@ uv run python scripts/race.py http://127.0.0.1:8000
 ## 3. Deployment and CI/CD
 
 - **Where:** Railway, as a Docker container with a managed PostgreSQL database.
-- **Pipeline:** GitHub Actions runs on every pull request. It checks style, runs all tests against PostgreSQL 16, and confirms that the models match the migrations.
-- **Deploy trigger:** merging a pull request into `main`. The same checks run on `main`, and Railway deploys only after they pass.
+- **Pipeline:** CircleCI runs on every push, so on every pull request ([.circleci/config.yml](.circleci/config.yml)). It checks style, runs all tests against PostgreSQL 16, and confirms that the models match the migrations.
+- **Deploy trigger:** merging a pull request into `main`. The same checks run on `main`, and only if they pass does CircleCI deploy to Railway. The deploy step fails if the new version does not start.
 - **On start:** the container applies migrations, adds the example doctors if there are none, and starts the API. Railway sends traffic to the new version only once `/health` answers, which includes a database query.
