@@ -3,65 +3,227 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Book an appointment</title>
+<title>Book an appointment · Demo Clinic</title>
 <style>
-  :root { color-scheme:light dark; --ink:#17323a; --muted:#55696f; --line:#cfdadd; --bg:#f4f8f8; --card:#fff; --main:#0b6b6b; --on:#fff; --bad:#a3261c; }
-  @media (prefers-color-scheme: dark) { :root { --ink:#e6f0f1; --muted:#a3b6bb; --line:#34484e; --bg:#0f1c20; --card:#182a2f; --main:#5cc7c1; --on:#0b2224; --bad:#ff9d92; } }
+  :root {
+    color-scheme: light dark;
+    --bg:#f2f6f7; --card:#fff; --ink:#0f2a30; --muted:#5b6f75; --line:#dde6e8; --soft:#e6f4f2;
+    --main:#0f766e; --main-hover:#115e59; --on:#fff; --bad:#b42318; --bad-soft:#fdecea; --good:#067647; --good-soft:#e5f6ec;
+    --hero:linear-gradient(135deg,#0f766e 0%,#134e4a 100%);
+    --shadow:0 1px 2px rgba(15,42,48,.05),0 10px 30px rgba(15,42,48,.07);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0b1618; --card:#12221f; --ink:#e6f0ef; --muted:#9db2b0; --line:#22383a; --soft:#153532;
+      --main:#2dd4bf; --main-hover:#5eead4; --on:#03201c; --bad:#ff958a; --bad-soft:#3a1b18; --good:#6ee7a8; --good-soft:#0e3122;
+      --hero:linear-gradient(135deg,#0f4f4a 0%,#0b2f2c 100%);
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.25);
+    }
+  }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 system-ui,sans-serif; }
-  main { max-width:44rem; margin:0 auto; padding:2rem 1rem 4rem; }
-  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 .25rem; } h2 { font-size:1.15rem; margin:0 0 .75rem; }
-  p { margin:.25rem 0; } .muted { color:var(--muted); }
-  section, form { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1.25rem; margin-top:1.25rem; }
-  label { display:block; font-weight:600; } .row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
-  input, select { width:100%; margin-top:.25rem; padding:.65rem; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; }
-  button { font:inherit; font-weight:600; padding:.6rem 1rem; border-radius:6px; border:1px solid var(--main); background:transparent; color:var(--main); cursor:pointer; }
-  button.main, button[aria-pressed=true] { background:var(--main); color:var(--on); }
-  button:disabled { opacity:.5; cursor:default; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--main); }
+  [hidden] { display:none !important; }
   :focus-visible { outline:3px solid var(--main); outline-offset:2px; }
-  #slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr)); gap:.5rem; margin-top:1rem; }
-  #message { min-height:1.5em; margin-top:1rem; font-weight:600; } #message.bad { color:var(--bad); }
-  li { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:.75rem 0; border-top:1px solid var(--line); }
-  ul { list-style:none; margin:0; padding:0; } a { color:var(--main); } [hidden] { display:none !important; }
-  @media (max-width:32rem) { .row { grid-template-columns:1fr; } }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  /* Header */
+  header { background:var(--hero); color:#fff; padding:1.25rem 1rem 6.5rem; }
+  .wrap { max-width:68rem; margin:0 auto; }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+  .brand { display:flex; align-items:center; gap:.6rem; font-weight:700; font-size:1.05rem; letter-spacing:.01em; }
+  .logo { width:2.1rem; height:2.1rem; border-radius:10px; background:rgba(255,255,255,.16); display:grid; place-items:center; }
+  .bar a { color:#fff; opacity:.85; font-size:.9rem; text-decoration:none; border:1px solid rgba(255,255,255,.3); padding:.35rem .75rem; border-radius:999px; }
+  .bar a:hover { opacity:1; background:rgba(255,255,255,.1); }
+  .hero { margin-top:2.25rem; }
+  h1 { font-size:clamp(1.8rem,4vw,2.5rem); line-height:1.15; margin:0; letter-spacing:-.02em; }
+  .hero p { margin:.5rem 0 0; opacity:.85; font-size:1.05rem; }
+  .badge { display:inline-flex; align-items:center; gap:.4rem; margin-top:1rem; padding:.3rem .75rem; border-radius:999px; background:rgba(255,255,255,.14); font-size:.85rem; }
+
+  /* Layout */
+  main { padding:0 1rem 4rem; margin-top:-5rem; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) 21rem; gap:1.25rem; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  aside { display:grid; gap:1.25rem; position:sticky; top:1rem; }
+  @media (max-width:56rem) { .layout { grid-template-columns:1fr; } aside { position:static; } }
+
+  /* Steps */
+  .move-note { margin:1.25rem 1.5rem 0; padding:.85rem 1rem; border-radius:12px; background:var(--soft); color:var(--ink); font-weight:500; }
+  .step { padding:1.4rem 1.5rem; }
+  .step + .step { border-top:1px solid var(--line); }
+  h2 { display:flex; align-items:center; gap:.65rem; font-size:1.05rem; margin:0 0 1rem; }
+  .num { flex:none; width:1.75rem; height:1.75rem; border-radius:50%; background:var(--soft); color:var(--main); font-size:.85rem; font-weight:700; display:grid; place-items:center; }
+
+  .doctors { display:grid; grid-template-columns:repeat(auto-fill,minmax(14rem,1fr)); gap:.6rem; }
+  .doc { position:relative; display:flex; align-items:center; gap:.8rem; padding:.8rem .9rem; border:1px solid var(--line); border-radius:12px; cursor:pointer; transition:border-color .15s,background .15s; }
+  .doc:hover { border-color:var(--main); }
+  .doc input { position:absolute; opacity:0; pointer-events:none; }
+  .doc:has(input:checked) { border-color:var(--main); background:var(--soft); box-shadow:inset 0 0 0 1px var(--main); }
+  .doc:has(input:focus-visible) { outline:3px solid var(--main); outline-offset:2px; }
+  .doc:has(input:disabled) { opacity:.4; cursor:not-allowed; }
+  .doc:has(input:disabled):hover { border-color:var(--line); }
+  .avatar { flex:none; width:3rem; height:3rem; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:.95rem; color:#fff; background:var(--c); }
+  .avatar { position:relative; overflow:hidden; }
+  .avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .doc b { display:block; font-weight:600; }
+  .doc small { color:var(--muted); font-size:.85rem; }
+  .tick { margin-left:auto; width:1.3rem; height:1.3rem; border-radius:50%; border:2px solid var(--line); flex:none; }
+  .doc:has(input:checked) .tick { border-color:var(--main); background:var(--main) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/70% no-repeat; }
+
+  .days { position:relative; display:flex; gap:.5rem; overflow-x:auto; padding:.15rem .15rem .5rem; scrollbar-width:thin; }
+  .day { flex:0 0 4.4rem; display:flex; flex-direction:column; align-items:center; gap:.05rem; padding:.6rem .25rem; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font:inherit; cursor:pointer; transition:border-color .15s,background .15s; }
+  .day:hover { border-color:var(--main); }
+  .day small { font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .day b { font-size:1.3rem; line-height:1.2; }
+  .day[aria-pressed=true] { background:var(--main); border-color:var(--main); color:var(--on); }
+  .day[aria-pressed=true] small { color:var(--on); opacity:.85; }
+  .other { display:flex; align-items:center; gap:.6rem; margin-top:.6rem; font-size:.9rem; color:var(--muted); }
+  .other input { width:auto; margin:0; padding:.35rem .55rem; font-size:.9rem; }
+
+  .group h3 { font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 .5rem; font-weight:600; }
+  .group + .group { margin-top:1rem; }
+  .slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(5.25rem,1fr)); gap:.5rem; }
+  .slot { font:inherit; font-weight:600; font-variant-numeric:tabular-nums; padding:.55rem .25rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; transition:border-color .15s,background .15s; }
+  .slot:hover { border-color:var(--main); color:var(--main); }
+  .slot[aria-pressed=true] { background:var(--main); border-color:var(--main); color:var(--on); }
+  .state { display:flex; align-items:center; gap:.75rem; padding:1rem; border:1px dashed var(--line); border-radius:12px; color:var(--muted); }
+  .spinner { width:1.1rem; height:1.1rem; border-radius:50%; border:2px solid var(--line); border-top-color:var(--main); animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation:none; } * { transition:none !important; } }
+
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  @media (max-width:34rem) { .row { grid-template-columns:1fr; } }
+  label.field { display:block; font-weight:600; font-size:.92rem; }
+  input { width:100%; margin-top:.35rem; padding:.7rem .85rem; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:10px; transition:border-color .15s,box-shadow .15s; }
+  input:focus { outline:none; border-color:var(--main); box-shadow:0 0 0 3px color-mix(in srgb,var(--main) 25%,transparent); }
+  #codeRow { margin-top:1rem; }
+  #code { display:block; letter-spacing:.4em; font-size:1.2rem; font-weight:600; max-width:12rem; }
+  .hint { margin:.5rem 0 0; font-size:.9rem; color:var(--muted); }
+  .hint strong { color:var(--ink); letter-spacing:.1em; }
+
+  /* Summary */
+  .summary { padding:1.4rem 1.5rem; }
+  .summary h2 { margin-bottom:.75rem; }
+  dl { margin:0 0 1.25rem; display:grid; gap:.1rem; }
+  dl div { display:flex; justify-content:space-between; gap:1rem; padding:.6rem 0; border-bottom:1px solid var(--line); }
+  dt { color:var(--muted); font-size:.9rem; }
+  dd { margin:0; text-align:right; font-weight:600; }
+  dd small { display:block; font-weight:400; color:var(--muted); font-size:.82rem; }
+  .empty-value { color:var(--muted); font-weight:400; }
+  button.btn { width:100%; font:inherit; font-weight:600; padding:.8rem 1rem; border-radius:12px; border:1px solid var(--main); background:transparent; color:var(--main); cursor:pointer; transition:background .15s,border-color .15s; }
+  button.btn + button.btn { margin-top:.5rem; }
+  button.primary { background:var(--main); color:var(--on); font-size:1.02rem; }
+  button.primary:hover:not(:disabled) { background:var(--main-hover); border-color:var(--main-hover); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #message { margin-top:1rem; padding:.8rem 1rem; border-radius:12px; background:var(--soft); font-weight:500; font-size:.95rem; }
+  #message:empty { display:none; }
+  #message.good { background:var(--good-soft); color:var(--good); }
+  #message.bad { background:var(--bad-soft); color:var(--bad); }
+  .note { margin:1rem 0 0; font-size:.82rem; color:var(--muted); }
+
+  /* My bookings */
+  .mine { padding:1.4rem 1.5rem; }
+  .mine h2 { margin-bottom:.5rem; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:grid; grid-template-columns:auto 1fr; gap:.85rem; align-items:center; padding:.85rem 0; border-top:1px solid var(--line); }
+  li:first-child { border-top:0; }
+  .tile { width:3.2rem; padding:.35rem 0; border-radius:10px; background:var(--soft); color:var(--main); text-align:center; line-height:1.1; }
+  .tile small { display:block; font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
+  .tile b { font-size:1.3rem; }
+  .what b { display:block; }
+  .what small { color:var(--muted); }
+  .actions { grid-column:2; display:flex; gap:.5rem; }
+  .link { font:inherit; font-size:.88rem; font-weight:600; padding:.3rem .75rem; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; }
+  .link:hover { border-color:var(--main); color:var(--main); }
+  .link.danger:hover { border-color:var(--bad); color:var(--bad); }
+
+  footer { text-align:center; color:var(--muted); font-size:.85rem; margin-top:2.5rem; }
 </style>
 </head>
 <body>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        Demo Clinic
+      </div>
+      <a href="/docs">API docs</a>
+    </div>
+    <div class="hero">
+      <h1>Book an appointment</h1>
+      <p>Choose a doctor, a day and a time. It takes less than a minute.</p>
+      <span class="badge">Demo: please use a made-up name and number</span>
+    </div>
+  </div>
+</header>
+
 <main>
-  <h1>Book an appointment</h1>
-  <p class="muted">Demo clinic. Please use a made-up name and number.</p>
+  <form id="form" class="wrap layout">
+    <div class="card">
+      <p id="moveNote" class="move-note" hidden></p>
 
-  <form id="form">
-    <h2 id="step">Choose a time</h2>
-    <div class="row">
-      <label>Doctor <select id="doctor"></select></label>
-      <label>Day <input id="day" type="date" required></label>
+      <div class="step">
+        <h2><span class="num">1</span> Doctor</h2>
+        <div id="doctors" class="doctors" role="radiogroup" aria-label="Doctor"></div>
+      </div>
+
+      <div class="step">
+        <h2><span class="num">2</span> Day</h2>
+        <div id="days" class="days" role="group" aria-label="Day"></div>
+        <label class="other">Another date <input id="day" type="date"></label>
+      </div>
+
+      <div class="step">
+        <h2 id="step"><span class="num">3</span> <span id="stepText">Time</span></h2>
+        <div id="loading" class="state" hidden><span class="spinner" aria-hidden="true"></span> Looking for free times…</div>
+        <div id="empty" class="state" hidden>No free times on this day. Try another day or doctor.</div>
+        <div id="slots" role="group" aria-label="Free times"></div>
+      </div>
+
+      <div class="step" id="who">
+        <h2><span class="num">4</span> Your details</h2>
+        <div class="row">
+          <label class="field">Full name <input id="name" autocomplete="name" minlength="2" maxlength="120" placeholder="Jane Wanjiku" required></label>
+          <label class="field">Phone number <input id="phone" type="tel" autocomplete="tel" placeholder="0712345678" required></label>
+        </div>
+        <div id="codeRow" hidden>
+          <label class="field">Code sent to your phone
+            <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" required disabled></label>
+          <p id="codeHint" class="hint"></p>
+        </div>
+      </div>
     </div>
-    <div id="slots" role="group" aria-label="Free times"></div>
-    <p id="empty" class="muted" hidden>No free times on this day. Try another day or doctor.</p>
-    <div id="who" class="row" style="margin-top:1rem">
-      <label>Name <input id="name" autocomplete="name" minlength="2" maxlength="120" required></label>
-      <label>Phone <input id="phone" type="tel" autocomplete="tel" placeholder="0712345678" required></label>
-    </div>
-    <label id="codeRow" style="margin-top:1rem" hidden>Code sent to your phone
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required disabled></label>
-    <p style="margin-top:1rem; display:flex; flex-wrap:wrap; gap:.5rem">
-      <button class="main" id="submit" disabled>Book</button>
-      <button type="button" id="resend" hidden>Send a new code</button>
-      <button type="button" id="keep" hidden>Keep the current time</button>
-    </p>
-    <div id="message" role="status"></div>
+
+    <aside>
+      <div class="card summary">
+        <h2>Your appointment</h2>
+        <dl>
+          <div><dt>Doctor</dt><dd id="sumDoctor"></dd></div>
+          <div><dt>Day</dt><dd id="sumDay"></dd></div>
+          <div><dt>Time</dt><dd id="sumTime"></dd></div>
+        </dl>
+        <button class="btn primary" id="submit" disabled>Book appointment</button>
+        <button class="btn" type="button" id="resend" hidden>Send a new code</button>
+        <button class="btn" type="button" id="keep" hidden>Keep the current time</button>
+        <div id="message" role="status"></div>
+        <p class="note">Free to cancel until 3 hours before. After that, the clinic has to approve it.</p>
+      </div>
+
+      <section class="card mine" id="mine" hidden>
+        <h2>Booked on this device</h2>
+        <ul id="list"></ul>
+      </section>
+    </aside>
   </form>
-
-  <section id="mine" hidden>
-    <h2>Booked on this device</h2>
-    <ul id="list"></ul>
-  </section>
-  <p class="muted" style="margin-top:1.25rem"><a href="/docs">API documentation</a></p>
+  <footer>Demo Clinic · made-up doctors and data · portraits are AI-generated · <a href="/docs">API documentation</a></footer>
 </main>
+
 <script>
 const $ = id => document.getElementById(id);
-let chosen = null, moving = null, request = 0, session = null;
+const COLORS = ["#0f766e", "#2563eb", "#c2410c", "#7c3aed", "#be185d", "#0369a1"];
+let doctors = [], doctorId = null, day = null, chosen = null, moving = null, request = 0, session = null;
 const load = () => { try { return JSON.parse(localStorage.bookings || "[]"); } catch { return []; } };
 const save = list => { try { localStorage.bookings = JSON.stringify(list); } catch {} };
 let mine = load();
@@ -79,39 +241,101 @@ async function api(path, method = "GET", body, token) {
   }
   return data;
 }
-const say = (text, bad) => { $("message").textContent = text; $("message").className = bad ? "bad" : ""; };
+/** kind: "good", "bad" or "" for plain information. */
+const say = (text, kind = "") => { $("message").textContent = text; $("message").className = kind; };
 const time = iso => iso.slice(11, 16);  // the API answers in clinic time
-const dayName = iso => new Date(iso.slice(0, 10) + "T12:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const plus = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
-const button = (text, onclick) => Object.assign(document.createElement("button"), { type: "button", textContent: text, onclick });
+const noon = d => new Date(d.slice(0, 10) + "T12:00Z");
+const dayName = iso => noon(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+const doctor = () => doctors.find(d => d.id === doctorId);
+const initials = name => name.replace(/^Dr\.?\s*/, "").split(/\s+/).map(w => w[0]).slice(0, 2).join("");
 
+function summary() {
+  const d = doctor(), blank = () => el("span", { className: "empty-value", textContent: "Not chosen" });
+  $("sumDoctor").replaceChildren(...(d ? [d.name, el("small", { textContent: d.specialty })] : [blank()]));
+  $("sumDay").replaceChildren(day ? dayName(day) : blank());
+  $("sumTime").replaceChildren(chosen ? `${time(chosen.starts_at)} – ${time(chosen.ends_at)}` : blank());
+  $("submit").disabled = !chosen;
+}
+
+function renderDoctors() {
+  $("doctors").replaceChildren(...doctors.map((d, i) => {
+    const input = el("input", { type: "radio", name: "doctor", value: d.id, checked: d.id === doctorId, disabled: !!moving && d.id !== doctorId });
+    input.onchange = () => { doctorId = d.id; say(""); showSlots(); };
+    const avatar = el("span", { className: "avatar", textContent: initials(d.name) });
+    avatar.style.setProperty("--c", COLORS[i % COLORS.length]); avatar.setAttribute("aria-hidden", "true");
+    const photo = el("img", { src: `/static/doctors/${d.id}.jpg`, alt: "", loading: "lazy", onerror: () => photo.remove() });
+    avatar.append(photo);
+    return el("label", { className: "doc" }, input, avatar,
+      el("span", {}, el("b", { textContent: d.name }), el("small", { textContent: d.specialty })), el("span", { className: "tick" }));
+  }));
+}
+
+function renderDays() {
+  $("days").replaceChildren(...Array.from({ length: 14 }, (_, i) => {
+    const d = plus(today, i), date = noon(d);
+    const b = el("button", { type: "button", className: "day", onclick: () => pickDay(d) },
+      el("small", { textContent: i === 0 ? "Today" : date.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }) }),
+      el("b", { textContent: date.getUTCDate() }),
+      el("small", { textContent: date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }) }));
+    b.dataset.day = d; b.setAttribute("aria-label", dayName(d)); b.setAttribute("aria-pressed", "false");
+    return b;
+  }));
+}
+function pickDay(d) {
+  day = d; $("day").value = d; say("");
+  for (const b of $("days").children) {
+    b.setAttribute("aria-pressed", b.dataset.day === d);
+    const strip = $("days"), outside = b.offsetLeft < strip.scrollLeft || b.offsetLeft + b.offsetWidth > strip.scrollLeft + strip.clientWidth;
+    if (b.dataset.day === d && outside) strip.scrollTo({ left: b.offsetLeft - 8, behavior: "smooth" });
+  }
+  return showSlots();
+}
+
+/** Shows the free times and returns how many there are. */
 async function showSlots() {
   const current = ++request;
-  chosen = null; $("submit").disabled = true;
-  if (!$("day").value) return;
+  chosen = null; summary();
+  if (!day || !doctorId) return 0;
+  $("slots").replaceChildren(); $("empty").hidden = true; $("loading").hidden = false;
   try {
-    const { slots } = await api(`/doctors/${$("doctor").value}/availability?date=${$("day").value}`);
-    if (current !== request) return;  // a newer choice was made meanwhile
-    $("empty").hidden = slots.length > 0;
-    $("slots").replaceChildren(...slots.map(slot => {
-      const b = button(time(slot.starts_at), () => {
-        chosen = slot.starts_at; $("submit").disabled = false;
-        for (const other of $("slots").children) other.setAttribute("aria-pressed", other === b);
+    const { slots } = await api(`/doctors/${doctorId}/availability?date=${day}`);
+    if (current !== request) return 0;  // a newer choice was made meanwhile
+    $("loading").hidden = true; $("empty").hidden = slots.length > 0;
+    const groups = [["Morning", t => t < "12:00"], ["Afternoon", t => t >= "12:00" && t < "17:00"], ["Evening", t => t >= "17:00"]];
+    $("slots").replaceChildren(...groups.flatMap(([title, fits]) => {
+      const list = slots.filter(s => fits(time(s.starts_at)));
+      if (!list.length) return [];
+      const buttons = list.map(slot => {
+        const b = el("button", { type: "button", className: "slot", textContent: time(slot.starts_at) });
+        b.setAttribute("aria-pressed", "false");
+        b.onclick = () => {
+          chosen = slot; summary();
+          for (const other of $("slots").querySelectorAll(".slot")) other.setAttribute("aria-pressed", other === b);
+        };
+        return b;
       });
-      b.setAttribute("aria-pressed", "false");
-      return b;
+      return [el("div", { className: "group" }, el("h3", { textContent: title }), el("div", { className: "slots" }, ...buttons))];
     }));
-  } catch (error) { say(error.message, true); }
+    return slots.length;
+  } catch (error) {
+    if (current === request) { $("loading").hidden = true; say(error.message, "bad"); }
+    return 0;
+  }
 }
 
 function askForCode(show) {
   $("codeRow").hidden = $("resend").hidden = !show; $("code").disabled = !show; $("code").value = "";
-  $("submit").textContent = show ? "Confirm and book" : "Book";
+  $("submit").textContent = moving ? "Move appointment" : show ? "Confirm and book" : "Book appointment";
 }
 async function sendCode() {
   const { demo_code } = await api("/login/code", "POST", { phone: $("phone").value });
   askForCode(true); $("code").focus();
-  say(demo_code ? `This demo sends no SMS. Your code is ${demo_code}.` : "We have sent a code to your phone.");
+  if (demo_code) $("codeHint").replaceChildren("This demo sends no SMS. Your code is ", el("strong", { textContent: demo_code }), ".");
+  else $("codeHint").textContent = "We have sent a 6-digit code to your phone.";
+  say("Enter the code to finish booking.");
 }
 /** True once the phone number is verified. The first press of Book sends the code, the second checks it. */
 async function phoneVerified() {
@@ -122,27 +346,38 @@ async function phoneVerified() {
   askForCode(false);
   return true;
 }
+
 function showMine() {
   $("mine").hidden = !mine.length;
   $("list").replaceChildren(...mine.map(a => {
-    const li = document.createElement("li"), text = document.createElement("span"), actions = document.createElement("span");
-    text.textContent = `${dayName(a.starts_at)}, ${time(a.starts_at)} with ${a.doctor_name}`;
-    actions.append(button("Move", () => startMove(a)), " ", button("Cancel", () => cancel(a)));
-    li.append(text, actions);
-    return li;
+    const date = noon(a.starts_at);
+    const tile = el("span", { className: "tile" },
+      el("small", { textContent: date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }) }),
+      el("b", { textContent: date.getUTCDate() }));
+    tile.setAttribute("aria-hidden", "true");
+    const label = `${dayName(a.starts_at)}, ${time(a.starts_at)}`;
+    const move = el("button", { type: "button", className: "link", textContent: "Move", onclick: () => startMove(a) });
+    const drop = el("button", { type: "button", className: "link danger", textContent: "Cancel", onclick: () => cancel(a) });
+    move.setAttribute("aria-label", `Move ${label}`); drop.setAttribute("aria-label", `Cancel ${label}`);
+    return el("li", {}, tile,
+      el("span", { className: "what" }, el("b", { textContent: `${date.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}, ${time(a.starts_at)}` }),
+        el("small", { textContent: a.doctor_name })),
+      el("span", { className: "actions" }, move, drop));
   }));
 }
+
 function startMove(a) {
-  askForCode(false); moving = a; $("step").textContent = `Choose a new time with ${a.doctor_name}`;
-  $("doctor").value = a.doctor_id; $("doctor").disabled = true;
+  moving = a; askForCode(false); doctorId = a.doctor_id; renderDoctors();
+  $("moveNote").textContent = `Moving your appointment on ${dayName(a.starts_at)} at ${time(a.starts_at)}. Pick a new time with ${a.doctor_name}.`;
+  $("moveNote").hidden = false; $("stepText").textContent = "New time";
   $("who").hidden = true; $("name").disabled = $("phone").disabled = true;
-  $("submit").textContent = "Move"; $("keep").hidden = false; say("");
-  showSlots(); $("step").scrollIntoView({ block: "center" });
+  $("keep").hidden = false; say("");
+  pickDay(a.starts_at.slice(0, 10)); $("form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function endMove() {
-  moving = null; $("step").textContent = "Choose a time"; $("doctor").disabled = false;
+  moving = null; renderDoctors(); $("moveNote").hidden = true; $("stepText").textContent = "Time";
   $("who").hidden = false; $("name").disabled = $("phone").disabled = false;
-  $("submit").textContent = "Book"; $("keep").hidden = true;
+  $("keep").hidden = true; askForCode(false);
 }
 async function cancel(a) {
   try {
@@ -153,12 +388,13 @@ async function cancel(a) {
     }
     mine = mine.filter(b => b.id !== a.id); save(mine); showMine();
     if (moving?.id === a.id) endMove();
-    say(`Cancelled: ${dayName(a.starts_at)}, ${time(a.starts_at)}.`); showSlots();
+    say(`Cancelled: ${dayName(a.starts_at)}, ${time(a.starts_at)}.`, "good"); showSlots();
   } catch (error) {
     if (error.code === "already_cancelled") { mine = mine.filter(b => b.id !== a.id); save(mine); showMine(); }
-    say(error.message, true);
+    say(error.message, "bad");
   }
 }
+
 $("form").onsubmit = async event => {
   event.preventDefault();
   if (!chosen) return;
@@ -167,36 +403,36 @@ $("form").onsubmit = async event => {
     const wasMoving = moving;
     if (!wasMoving && !await phoneVerified()) { $("submit").disabled = false; return; }
     const a = wasMoving
-      ? await api(`/appointments/${wasMoving.id}/reschedule`, "PATCH", { starts_at: chosen })
-      : await api("/appointments", "POST", { doctor_id: +$("doctor").value, starts_at: chosen, patient_name: $("name").value, patient_phone: $("phone").value }, session.token);
+      ? await api(`/appointments/${wasMoving.id}/reschedule`, "PATCH", { starts_at: chosen.starts_at })
+      : await api("/appointments", "POST", { doctor_id: doctorId, starts_at: chosen.starts_at, patient_name: $("name").value, patient_phone: $("phone").value }, session.token);
     mine = [...mine.filter(b => b.id !== a.id), { id: a.id, doctor_id: a.doctor_id, doctor_name: a.doctor_name, starts_at: a.starts_at }]
       .sort((x, y) => x.starts_at.localeCompare(y.starts_at));
     save(mine); showMine(); if (wasMoving) endMove();
-    say(`${wasMoving ? "Moved to" : "Booked:"} ${dayName(a.starts_at)}, ${time(a.starts_at)} with ${a.doctor_name}.`);
-    showSlots();
+    await showSlots();
+    say(`${wasMoving ? "Moved to" : "Booked:"} ${dayName(a.starts_at)}, ${time(a.starts_at)} with ${a.doctor_name}.`, "good");
   } catch (error) {
     if (error.code === "verify_phone") { session = null; error.message = "Your phone check has expired. Press Book to get a new code."; }
-    say(error.message, true);
-    if (error.code === "slot_taken") showSlots(); else $("submit").disabled = false;
+    say(error.message, "bad");
+    if (error.code === "slot_taken") showSlots(); else $("submit").disabled = !chosen;
   }
 };
 $("phone").oninput = () => { if (!$("codeRow").hidden) { askForCode(false); say(""); } };
-$("resend").onclick = () => sendCode().catch(error => say(error.message, true));
+$("resend").onclick = () => sendCode().catch(error => say(error.message, "bad"));
 $("keep").onclick = () => { endMove(); say(""); showSlots(); };
-$("doctor").onchange = $("day").onchange = () => { say(""); showSlots(); };
+$("day").onchange = () => { if ($("day").value) pickDay($("day").value < today ? today : $("day").value); };
 
 (async () => {
+  summary();
   try {
-    const doctors = await api("/doctors");
-    $("doctor").append(...doctors.map(d => new Option(`${d.name}, ${d.specialty}`, d.id)));
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
-    $("day").min = today; $("day").value = today;
+    doctors = await api("/doctors");
+    doctorId = doctors[0]?.id ?? null;
+    renderDoctors(); renderDays();
+    $("day").min = today;
     mine = mine.filter(a => Date.parse(a.starts_at) > Date.now()); showMine();
     for (let i = 0; i < 8; i++) {  // start on the first day with a free time
-      $("day").value = plus(today, i); await showSlots();
-      if ($("slots").children.length) break;
+      if (await pickDay(plus(today, i))) break;
     }
-  } catch (error) { say(error.message, true); }
+  } catch (error) { say(error.message, "bad"); }
 })();
 </script>
 </body>
