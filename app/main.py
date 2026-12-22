@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.deps import Db
@@ -17,6 +18,9 @@ app = FastAPI(
 )
 for module in (doctors, appointments, patients, admin):
     app.include_router(module.router)
+# Doctors' portraits, named by doctor id (1.jpg). The page shows initials for a doctor without one.
+portraits = Path(__file__).parent / "static" / "doctors"
+app.mount("/static/doctors", StaticFiles(directory=portraits, check_dir=False))
 
 
 @app.exception_handler(ApiError)

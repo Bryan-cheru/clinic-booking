@@ -6,6 +6,7 @@ Most of the typing. I used Claude Code for the whole project.
 
 - **Design:** Another AI tool drafted my first version of four clinic rules: cancelling, number of bookings, booking without an account, and changed hours. I later answered the same four questions myself and had the system rebuilt around my answers. Claude Code proposed the models, the locking and the index, and wrote the design up.
 - **API, tests and booking page:** Claude Code wrote the code and the tests.
+- **Doctor portraits:** Gemini generated the photos on the booking page. The doctors are made up, and the page says the portraits are AI-generated.
 - **Deployment:** Claude Code wrote the Dockerfile and the pipeline.
 - **Go-live plan:** Claude Code wrote it from my answers about systems I have put in. The three lessons are mine. Parts of the schedule, such as starting with one doctor, are its suggestions.
 
