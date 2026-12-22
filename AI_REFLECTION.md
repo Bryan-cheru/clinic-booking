@@ -24,5 +24,14 @@ This came out when Claude Code removed the safeguards one at a time in a copy of
 
 **4. Two decisions made without AI, and why I trusted my own judgment**
 
-- **Patients who keep missing appointments can still book, but they have to answer for it.** They are flagged, and after 3 missed appointments they must contact the clinic and confirm they will come. Claude Code asked me the question; the answer is mine. Patients should carry some accountability and responsibility too, not only the clinic.
-- **Nothing counts as done until the person who asked for it confirms by email.** I test twice, in the test system and in live, and then ask them to check it. This is how I already work when I put systems into organisations. It is a required step in the [go-live plan](docs/GO_LIVE.md).
+Sometimes Claude Code asked the question. The answers below are mine, and so are the reasons. Claude Code turned them into this text. My answers as I first typed them are in [docs/MY_ANSWERS.md](docs/MY_ANSWERS.md).
+
+- **Cancelling: free until 3 hours before, then a supervisor decides.** The AI draft said 2 hours, with an administrator able to override at any time. I threw that draft out and wrote my own answer: 3 hours gives the clinic time to give the slot to another patient. A later cancellation is put on hold, and the patient stays booked until a supervisor approves it. I trusted myself here because this is a rule about how the clinic runs, not a technical choice. Rules like this belong to the people who run the place, and agreeing them with the person in charge is the first step of my [go-live plan](docs/GO_LIVE.md).
+- **Nothing counts as done until the person who asked for it confirms by email.** I test twice, in the test system and in live, and then ask them to check it. This is how I already work when I put systems into organisations. Users often report a "broken" system when the real gap is training, so the only proof that something works is the user saying so. It is a required step in the go-live plan.
+
+Other rules I decided myself, with my reasons:
+
+- **Patients who keep missing appointments can still book, but they have to answer for it.** They are flagged, and after 3 missed appointments they must contact the clinic and confirm they will come. Patients should carry some accountability and responsibility too, not only the clinic.
+- **Patients who have not confirmed a change are called.** If a doctor's hours change, a supervisor sends a notice, the patient confirms, and anyone who has not confirmed is called. Otherwise a patient who never saw the notice comes to the hospital for nothing.
+- **No limit on bookings, but never two at the same time.** The AI draft capped it at 3 upcoming appointments. I removed the cap and kept the rule against overlaps.
+- **Verify the phone number before booking.** This stops spam bookings, so the slots go to real patients. A fake number cannot get a code, so it cannot book.
